@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Crossword</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+<!-- ANA EKRAN: Quests | Levels | Leaderboard -->
+<section id="levels" class="screen">
+  <div class="topbar">
+    <div class="left">
+      <button class="btn qbtn" id="helpBtn" title="How to Play">?</button>
+      <button class="btn small" id="settingsBtn">⚙ <span class="lbl">Settings</span></button>
+      <button class="btn small" id="homeBtn">← <span class="lbl">Home</span></button>
+    </div>
+    <div class="right">
+      <div class="coins">💵 <span class="coinVal">0</span></div>
+      <button class="btn small" id="wheelBtn"><svg class="wico" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="11" fill="#fff"/><path d="M12 12L12 2A10 10 0 0 1 20.7 7Z" fill="#ef4444"/><path d="M12 12L20.7 7A10 10 0 0 1 20.7 17Z" fill="#f59e0b"/><path d="M12 12L20.7 17A10 10 0 0 1 12 22Z" fill="#10b981"/><path d="M12 12L12 22A10 10 0 0 1 3.3 17Z" fill="#3b82f6"/><path d="M12 12L3.3 17A10 10 0 0 1 3.3 7Z" fill="#8b5cf6"/><path d="M12 12L3.3 7A10 10 0 0 1 12 2Z" fill="#ec4899"/><circle cx="12" cy="12" r="3" fill="#1e1b4b" stroke="#fff" stroke-width="1.2"/></svg> <span class="lbl">Daily Wheel</span></button>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <div class="pill" id="pill"></div>
+    <button class="tab" data-i="0">Quests</button>
+    <button class="tab" data-i="1">Levels</button>
+    <button class="tab" data-i="2">Leaderboard</button>
+  </div>
+
+  <div class="pagesWrap">
+    <div class="pages" id="pages">
+      <div class="page" id="pgQuests">
+        <h2>Daily Quests</h2>
+        <div id="questList"></div>
+        <p class="note" id="questReset"></p>
+      </div>
+      <div class="page" id="pgLevels">
+        <h2>Select a Level</h2>
+        <div class="carousel">
+          <button class="arrow" id="prev">‹</button>
+          <div class="track" id="track"></div>
+          <button class="arrow" id="next">›</button>
+        </div>
+        <button class="btn" id="playBtn">Play</button>
+      </div>
+      <div class="page" id="pgBoard">
+        <h2>Leaderboard</h2>
+        <div class="lb-pick">
+          <button class="btn small" id="lbPrev">‹</button>
+          <select id="lbLevel"></select>
+          <button class="btn small" id="lbNext">›</button>
+        </div>
+        <div id="boardList"><p class="soon">🚧 Coming soon</p></div>
+        <p class="note lb-note">⭐ You must earn 3 stars on a level to appear on its leaderboard.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- OYUN EKRANI -->
+<section id="game" class="screen hidden">
+  <header class="game-bar">
+    <div class="gstars" id="gstars"><span>★</span><span>★</span><span>★</span></div>
+    <button class="btn small" id="backBtn">← <span class="lbl">Levels</span></button>
+    <h3 id="gameTitle"></h3>
+    <div class="coins">💵 <span class="coinVal">0</span></div>
+    <div class="timer" id="timer">00:00</div>
+  </header>
+  <div class="game-body">
+    <div id="grid"></div>
+    <aside>
+      <h4>Across</h4><ul id="across"></ul>
+      <h4>Down</h4><ul id="down"></ul>
+    </aside>
+  </div>
+  <div id="curClue"></div>
+  <div class="hints">
+    <button class="rbtn" id="hintBtn" title="Reveal a random letter"><span class="ic">💡</span><span class="pr">100 💵</span></button>
+    <button class="rbtn" id="hammerBtn" title="Pick a cell to reveal"><span class="ic">🔨</span><span class="pr">150 💵</span></button>
+  </div>
+  <div id="kb"></div>
+</section>
+
+<!-- SONUÇ -->
+<div id="result" class="overlay hidden">
+  <div class="card">
+    <h2 id="resultTitle">Well done! 🎉🎉🎉</h2>
+    <div class="stars" id="resultStars"></div>
+    <p id="resultTime"></p>
+    <p class="reward" id="resultReward"></p>
+    <div class="row">
+      <button class="btn" id="retryBtn">Retry</button>
+      <button class="btn" id="nextLevelBtn">Next Level</button>
+      <button class="btn ghost" id="menuBtn">Levels</button>
+    </div>
+  </div>
+</div>
+
+<!-- BAŞARISIZ -->
+<div id="failed" class="overlay hidden">
+  <div class="card">
+    <h2>Failed 💔</h2>
+    <p>You lost all three stars.</p>
+    <div class="row">
+      <button class="btn" id="retryBtn2">Try Again</button>
+      <button class="btn ghost" id="menuBtn2">Levels</button>
+    </div>
+  </div>
+</div>
+
+<!-- ÇARK -->
+<div id="wheelModal" class="overlay hidden">
+  <div class="card">
+    <h2>Daily Wheel</h2>
+    <div class="wheelWrap"><div class="pointer" id="pointer">▼</div><canvas id="wheel" width="340" height="340"></canvas></div>
+    <p id="wheelMsg"></p>
+    <div class="row">
+      <button class="btn" id="spinBtn">Spin</button>
+      <button class="btn ghost" id="wheelClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- AYARLAR -->
+<div id="settingsModal" class="overlay hidden">
+  <div class="card settings">
+    <h2>Settings</h2>
+    <div class="srow"><span>🎵 Music</span><button class="btn small" id="musicToggle">ON</button></div>
+    <div class="srow"><span>🔊 Sound effects</span><button class="btn small" id="sfxToggle">ON</button></div>
+    <div class="srow"><span>📱 Interface</span><button class="btn small" id="uiToggle">Desktop</button></div>
+    <div class="srow"><span>📊 Progress</span><button class="btn small" id="resetBtn">Reset progress</button></div>
+    <p id="accountInfo" class="acc"></p>
+    <div class="danger">
+      <button class="btn red" id="logoutBtn">Logout</button>
+      <button class="btn red" id="deleteBtn">Delete my account</button>
+    </div>
+    <button class="btn ghost" id="settingsClose" style="margin-top:14px">Close</button>
+  </div>
+</div>
+
+<!-- NASIL OYNANIR -->
+<div id="helpModal" class="overlay hidden">
+  <div class="card help">
+    <h2>How to Play</h2>
+    <ul class="rules">
+      <li>Place the words whose definitions are given on the right into the crossword puzzle.</li>
+      <li>You lose 1 star for each wrong letter. If you run out of stars, you will fail the level.</li>
+      <li>Stars also decrease over time.</li>
+      <li>If you get stuck, you can use the hints on the left.</li>
+      <li>In two-word answers, a faded box marks the space between the words. It is filled in and skipped automatically.</li>
+    </ul>
+    <div class="rewards-box">
+      <div>⭐⭐⭐ 3 Stars: <b>200 💵</b></div>
+      <div>⭐⭐ 2 Stars: <b>150 💵</b></div>
+      <div>⭐ 1 Star: <b>100 💵</b></div>
+    </div>
+    <button class="btn" id="helpClose">Got it</button>
+  </div>
+</div>
+
+<!-- GİRİŞ / KAYIT -->
+<div id="authModal" class="overlay hidden">
+  <div class="card auth">
+    <h2>Login</h2>
+    <input id="authUser" placeholder="Username" autocomplete="off">
+    <input id="authPass" type="password" placeholder="Password">
+    <p id="authMsg" class="msg"></p>
+    <div class="row">
+      <button class="btn" id="logBtn">Login</button>
+      <button class="btn" id="regBtn">Sign up</button>
+    </div>
+    <button class="btn ghost" id="authClose" style="margin-top:12px">Cancel</button>
+  </div>
+</div>
+
+<!-- HOŞGELDİN EKRANI (önde) -->
+<section id="welcome" class="screen">
+  <div class="bubbles"></div>
+  <h1>Welcome</h1>
+  <div class="wbtns">
+    <button class="btn big" id="continueBtn">Continue</button>
+    <button class="btn big" id="guestBtn">Play as a Guest</button>
+    <button class="btn big alt" id="loginBtn">Login</button>
+  </div>
+</section>
+
+<div id="portalRing"></div>
+<div id="lockMsg">🔒 This level is locked</div>
+<div id="toast"></div>
+<canvas id="confetti"></canvas>
+<input id="kbd" autocomplete="off" autocapitalize="characters" style="position:fixed;opacity:0;top:0;left:0;width:1px;height:1px">
+</div>
+
+<script src="config.js"></script>
+<script src="words.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "appId": "com.wordquest.crossword",
+  "appName": "Crossword",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
