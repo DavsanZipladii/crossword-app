@@ -389,3 +389,33 @@ body.mobile #badgeList { grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .guest-warn { max-width: 420px; }
 .guest-warn h2 { margin-bottom: 10px; }
 .guest-warn p { line-height: 1.5; opacity: .92; }
+
+/* ===== v11: mobile topbar, carousel overflow & keyboard fit fixes ===== */
+.page { overflow-x: hidden; }
+body.mobile .topbar { gap: 6px; padding: 0 2px; }
+body.mobile .topbar .left, body.mobile .topbar .right { gap: 5px; flex-wrap: nowrap; align-items: center; }
+body.mobile .topbar .btn.small { padding: 0 9px; height: 34px; min-width: 34px; font-size: .92rem; display: inline-flex; align-items: center; justify-content: center; }
+body.mobile .topbar .qbtn { width: 34px; height: 34px; font-size: .95rem; }
+body.mobile .coins { padding: 5px 9px; font-size: .85rem; white-space: nowrap; }
+body.mobile .lvl { width: 122px; height: 172px; margin: -86px 0 0 -61px; border-radius: 18px; gap: 6px; }
+body.mobile .lvl .num { font-size: 2.3rem; }
+body.mobile .lvl .name { font-size: 1rem; }
+body.mobile .lvl .stars { font-size: 1.4rem; }
+body.mobile .lvl.pos-l { transform: translateX(-102%) scale(.72); }
+body.mobile .lvl.pos-r { transform: translateX(102%) scale(.72); }
+body.mobile .track { height: 220px; }
+body.mobile .arrow { width: 32px; height: 32px; font-size: 1.3rem; flex: none; }
+body.mobile .carousel { gap: 4px; }
+body.mobile #game { padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); gap: 5px; justify-content: space-between; }
+body.mobile .game-bar { flex-wrap: nowrap; gap: 4px; margin-bottom: 0; }
+body.mobile .game-bar .btn.small { padding: 5px 10px; font-size: .85rem; }
+body.mobile .gstars { font-size: 1.35rem; }
+body.mobile .timer { font-size: .95rem; padding: 4px 8px; }
+body.mobile .game-body { flex: 1; min-height: 0; width: 100%; overflow: auto; align-items: center; }
+body.mobile #curClue { padding: 6px 10px; font-size: .86rem; line-height: 1.25; }
+body.mobile .rbtn { width: 44px; height: 44px; }
+body.mobile .rbtn .ic { font-size: 1.2rem; }
+body.mobile .rbtn .pr { font-size: .56rem; }
+body.mobile #kb { margin-top: 0; gap: 4px; padding-bottom: 2px; }
+body.mobile .krow { gap: 3px; }
+body.mobile .key { height: 38px; font-size: .98rem; border-radius: 7px; }

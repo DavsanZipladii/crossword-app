@@ -686,9 +686,9 @@ function fitGrid() {
   if (!G) return;
   const w = $("app").clientWidth, h = $("app").clientHeight, cols = G.layout.cols, rows = G.layout.rows;
   let size;
-  if (settings.ui === "mobile") size = Math.min(46, Math.floor((w - 24 - (cols - 1) * 3) / cols), Math.floor((h - 340 - (rows - 1) * 3) / rows));
+  if (settings.ui === "mobile") size = Math.min(44, Math.floor((w - 20 - (cols - 1) * 3) / cols), Math.floor((h - 385 - (rows - 1) * 3) / rows));
   else size = Math.min(42, Math.floor((w - 470 - (cols - 1) * 3) / cols));
-  $("grid").style.setProperty("--cell", Math.max(16, size) + "px");
+  $("grid").style.setProperty("--cell", Math.max(14, size) + "px");
 }
 const KB_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
 function buildKb() {
