@@ -240,3 +240,16 @@ body:not(.mobile) #game { padding-left: 94px; }
   padding: 8px 18px; font-size: 1rem; font-weight: 700; cursor: pointer; outline: none; }
 #boardList { width: 100%; display: flex; flex-direction: column; align-items: center; }
 .lb-note { margin-top: auto; padding: 14px 10px 6px; text-align: center; opacity: .85; font-size: .92rem; }
+
+/* ===== v8: admin panel ===== */
+.admin { width: min(94vw, 560px); max-height: 84vh; display: flex; flex-direction: column; text-align: left; padding: 24px; }
+.admin h2 { text-align: center; margin-bottom: 12px; }
+#adminList { overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
+.au { background: rgba(0,0,0,.28); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.au.banned { outline: 2px solid #ef4444; }
+.au-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 700; flex-wrap: wrap; }
+.au-tag { background: #dc2626; color: #fff; font-size: .72rem; padding: 2px 8px; border-radius: 999px; margin-left: 6px; }
+.au-meta { font-size: .84rem; opacity: .82; }
+.au-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.au-row input { width: 78px; padding: 5px 8px; border-radius: 8px; border: 0; font-size: .88rem; font-weight: 700; }
+.au-row .btn.small { padding: 5px 10px; font-size: .8rem; }

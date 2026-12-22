@@ -134,10 +134,23 @@
     <div class="srow"><span>📊 Progress</span><button class="btn small" id="resetBtn">Reset progress</button></div>
     <p id="accountInfo" class="acc"></p>
     <div class="danger">
+      <button class="btn hidden" id="adminBtn">👑 Admin Panel</button>
       <button class="btn red" id="logoutBtn">Logout</button>
       <button class="btn red" id="deleteBtn">Delete my account</button>
     </div>
     <button class="btn ghost" id="settingsClose" style="margin-top:14px">Close</button>
+  </div>
+</div>
+
+<!-- ADMIN PANELİ -->
+<div id="adminModal" class="overlay hidden">
+  <div class="card admin">
+    <h2>👑 Admin Panel</h2>
+    <div id="adminList"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn small" id="adminRefresh">Refresh</button>
+      <button class="btn ghost small" id="adminClose">Close</button>
+    </div>
   </div>
 </div>
 

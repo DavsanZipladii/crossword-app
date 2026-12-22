@@ -164,6 +164,7 @@ $("helpClose").onclick = () => $("helpModal").classList.add("hidden");
 $("settingsBtn").onclick = () => {
   const acct = profile !== "guest";
   $("accountInfo").textContent = acct ? "Signed in as " + profile : "Playing as a guest";
+  $("adminBtn").classList.toggle("hidden", profile !== "admin" || !API_BASE);
   $("logoutBtn").classList.toggle("hidden", !acct);
   $("deleteBtn").classList.toggle("hidden", !acct);
   $("settingsModal").classList.remove("hidden");
@@ -183,6 +184,57 @@ $("deleteBtn").onclick = async () => {
   await api("delete", cred);
   logout();
 };
+
+/* ---- Admin Panel ---- */
+async function loadAdmin() {
+  const box = $("adminList"); box.textContent = "Loading...";
+  const r = await api("admin", { ...cred, op: "list" });
+  if (!r.ok) { box.textContent = r.error || "Error"; return; }
+  box.innerHTML = "";
+  r.users.forEach(u => {
+    const leftMs = Math.max(0, (u.spin || 0) + COOLDOWN - Date.now());
+    const leftHrs = +(leftMs / 3600000).toFixed(1);
+    const spinTxt = leftMs <= 0 ? "Ready" : `${Math.floor(leftMs / 3600000)}h ${Math.floor(leftMs % 3600000 / 60000)}m`;
+    const card = document.createElement("div");
+    card.className = "au" + (u.banned ? " banned" : "");
+    card.innerHTML = `<div class="au-top"><span><b class="an"></b>${u.banned ? '<span class="au-tag">BANNED</span>' : ''}</span><span class="au-meta">Lv: ${u.levels} • 💵 ${u.coins} • 🎡 ${spinTxt}</span></div>
+      <div class="au-row">
+        <input type="number" min="0" value="${u.coins}" class="ic" title="Coins">
+        <button class="btn small sc">Set 💵</button>
+        <input type="number" min="0" max="24" step="0.5" value="${leftHrs}" class="is" title="Hours left">
+        <button class="btn small ss">Set 🎡(h)</button>
+        ${u.name !== "admin" ? `<button class="btn small sb">${u.banned ? "Unban" : "Ban"}</button><button class="btn small red sd">Delete</button>` : ""}
+      </div>`;
+    card.querySelector(".an").textContent = u.name;
+    card.querySelector(".sc").onclick = async () => {
+      const val = Math.max(0, parseInt(card.querySelector(".ic").value, 10) || 0);
+      await api("admin", { ...cred, op: "coins", target: u.name, coins: val });
+      if (u.name === profile) { coins = val; showCoins(); }
+      loadAdmin();
+    };
+    card.querySelector(".ss").onclick = async () => {
+      const hrs = Math.max(0, Math.min(24, parseFloat(card.querySelector(".is").value) || 0));
+      await api("admin", { ...cred, op: "spin", target: u.name, hours: hrs });
+      if (u.name === profile) spinAt = hrs <= 0 ? 0 : Date.now() - (24 - hrs) * 3600000;
+      loadAdmin();
+    };
+    if (u.name !== "admin") {
+      card.querySelector(".sb").onclick = async () => {
+        await api("admin", { ...cred, op: "ban", target: u.name });
+        loadAdmin();
+      };
+      card.querySelector(".sd").onclick = async () => {
+        if (!confirm(`Delete account "${u.name}"?`)) return;
+        await api("admin", { ...cred, op: "delete", target: u.name });
+        loadAdmin();
+      };
+    }
+    box.appendChild(card);
+  });
+}
+$("adminBtn").onclick = () => { $("settingsModal").classList.add("hidden"); $("adminModal").classList.remove("hidden"); loadAdmin(); };
+$("adminRefresh").onclick = loadAdmin;
+$("adminClose").onclick = () => $("adminModal").classList.add("hidden");
 
 /* ================= Daily Wheel ================= */
 const PRIZES  = [2000, 1000, 500, 400, 200, 100, 50, 0]; // 0 = PASS
