@@ -164,7 +164,7 @@ $("helpClose").onclick = () => $("helpModal").classList.add("hidden");
 $("settingsBtn").onclick = () => {
   const acct = profile !== "guest";
   $("accountInfo").textContent = acct ? "Signed in as " + profile : "Playing as a guest";
-  $("adminBtn").classList.toggle("hidden", profile !== "admin" || !API_BASE);
+  $("adminBtn").classList.toggle("hidden", !API_BASE);
   $("logoutBtn").classList.toggle("hidden", !acct);
   $("deleteBtn").classList.toggle("hidden", !acct);
   $("settingsModal").classList.remove("hidden");
@@ -175,7 +175,7 @@ $("resetBtn").onclick = () => {
   save = {}; times = {}; quests = null; current = 0; setCoins(0); ensureQuests(); renderQuests(); buildLevels();
 };
 function logout() {
-  LS.removeItem("wq-session"); cred = null; loadProfile("guest");
+  LS.removeItem("wq-session"); cred = null; adminCred = null; loadProfile("guest");
   $("settingsModal").classList.add("hidden"); $("homeBtn").click();
 }
 $("logoutBtn").onclick = logout;
@@ -186,9 +186,10 @@ $("deleteBtn").onclick = async () => {
 };
 
 /* ---- Admin Panel ---- */
+let adminCred = null;
 async function loadAdmin() {
   const box = $("adminList"); box.textContent = "Loading...";
-  const r = await api("admin", { ...cred, op: "list" });
+  const r = await api("admin", { ...adminCred, op: "list" });
   if (!r.ok) { box.textContent = r.error || "Error"; return; }
   box.innerHTML = "";
   r.users.forEach(u => {
@@ -208,31 +209,44 @@ async function loadAdmin() {
     card.querySelector(".an").textContent = u.name;
     card.querySelector(".sc").onclick = async () => {
       const val = Math.max(0, parseInt(card.querySelector(".ic").value, 10) || 0);
-      await api("admin", { ...cred, op: "coins", target: u.name, coins: val });
+      await api("admin", { ...adminCred, op: "coins", target: u.name, coins: val });
       if (u.name === profile) { coins = val; showCoins(); }
       loadAdmin();
     };
     card.querySelector(".ss").onclick = async () => {
       const hrs = Math.max(0, Math.min(24, parseFloat(card.querySelector(".is").value) || 0));
-      await api("admin", { ...cred, op: "spin", target: u.name, hours: hrs });
+      await api("admin", { ...adminCred, op: "spin", target: u.name, hours: hrs });
       if (u.name === profile) spinAt = hrs <= 0 ? 0 : Date.now() - (24 - hrs) * 3600000;
       loadAdmin();
     };
     if (u.name !== "admin") {
       card.querySelector(".sb").onclick = async () => {
-        await api("admin", { ...cred, op: "ban", target: u.name });
+        await api("admin", { ...adminCred, op: "ban", target: u.name });
         loadAdmin();
       };
       card.querySelector(".sd").onclick = async () => {
         if (!confirm(`Delete account "${u.name}"?`)) return;
-        await api("admin", { ...cred, op: "delete", target: u.name });
+        await api("admin", { ...adminCred, op: "delete", target: u.name });
         loadAdmin();
       };
     }
     box.appendChild(card);
   });
 }
-$("adminBtn").onclick = () => { $("settingsModal").classList.add("hidden"); $("adminModal").classList.remove("hidden"); loadAdmin(); };
+$("adminBtn").onclick = async () => {
+  if (profile === "admin" && cred) adminCred = cred;
+  if (!adminCred) {
+    const pw = prompt("🔒 Enter Admin Password:");
+    if (!pw) return;
+    const tryCred = { name: "admin", pw: hash("admin:" + pw) };
+    const r = await api("admin", { ...tryCred, op: "list" });
+    if (!r.ok) { sfx("bad"); alert("Access denied! Wrong admin password."); return; }
+    adminCred = tryCred;
+  }
+  $("settingsModal").classList.add("hidden");
+  $("adminModal").classList.remove("hidden");
+  loadAdmin();
+};
 $("adminRefresh").onclick = loadAdmin;
 $("adminClose").onclick = () => $("adminModal").classList.add("hidden");
 
