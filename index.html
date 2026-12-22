@@ -2,7 +2,9 @@
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Crossword</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -19,19 +21,26 @@
     </div>
     <div class="right">
       <div class="coins">💵 <span class="coinVal">0</span></div>
+      <button class="btn small" id="shopBtn" title="Shop">🏪 <span class="lbl">Shop</span></button>
       <button class="btn small" id="wheelBtn"><svg class="wico" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="11" fill="#fff"/><path d="M12 12L12 2A10 10 0 0 1 20.7 7Z" fill="#ef4444"/><path d="M12 12L20.7 7A10 10 0 0 1 20.7 17Z" fill="#f59e0b"/><path d="M12 12L20.7 17A10 10 0 0 1 12 22Z" fill="#10b981"/><path d="M12 12L12 22A10 10 0 0 1 3.3 17Z" fill="#3b82f6"/><path d="M12 12L3.3 17A10 10 0 0 1 3.3 7Z" fill="#8b5cf6"/><path d="M12 12L3.3 7A10 10 0 0 1 12 2Z" fill="#ec4899"/><circle cx="12" cy="12" r="3" fill="#1e1b4b" stroke="#fff" stroke-width="1.2"/></svg> <span class="lbl">Daily Wheel</span></button>
     </div>
   </div>
 
   <div class="tabs" id="tabs">
     <div class="pill" id="pill"></div>
-    <button class="tab" data-i="0">Quests</button>
-    <button class="tab" data-i="1">Levels</button>
-    <button class="tab" data-i="2">Leaderboard</button>
+    <button class="tab" data-i="0"><span class="ti">📖</span><span class="tl">Words</span></button>
+    <button class="tab" data-i="1"><span class="ti">📜</span><span class="tl">Quests</span></button>
+    <button class="tab" data-i="2"><span class="ti">🎮</span><span class="tl">Levels</span></button>
+    <button class="tab" data-i="3"><span class="ti">🏆</span><span class="tl">Ranks</span></button>
+    <button class="tab" data-i="4"><span class="ti">🏅</span><span class="tl">Badges</span></button>
   </div>
 
   <div class="pagesWrap">
     <div class="pages" id="pages">
+      <div class="page" id="pgWords">
+        <h2>📖 My Wordbook</h2>
+        <div id="wordList"></div>
+      </div>
       <div class="page" id="pgQuests">
         <h2>Daily Quests</h2>
         <div id="questList"></div>
@@ -48,13 +57,17 @@
       </div>
       <div class="page" id="pgBoard">
         <h2>Leaderboard</h2>
-        <div class="lb-pick">
+        <div class="lb-pick" id="lbPick">
           <button class="btn small" id="lbPrev">‹</button>
           <select id="lbLevel"></select>
           <button class="btn small" id="lbNext">›</button>
         </div>
         <div id="boardList"><p class="soon">🚧 Coming soon</p></div>
-        <p class="note lb-note">⭐ You must earn 3 stars on a level to appear on its leaderboard.</p>
+        <p class="note lb-note" id="lbNote">⭐ You must earn 3 stars on a level to appear on its leaderboard.</p>
+      </div>
+      <div class="page" id="pgBadges">
+        <h2>🏅 Badges</h2>
+        <div id="badgeList"></div>
       </div>
     </div>
   </div>
@@ -111,6 +124,43 @@
   </div>
 </div>
 
+<!-- MAĞAZA -->
+<div id="shopModal" class="overlay hidden">
+  <div class="card shop">
+    <div class="shop-head">
+      <h2>🏪 Background Shop</h2>
+      <div class="coins">💵 <span class="coinVal">0</span></div>
+    </div>
+    <div id="shopList" class="shop-grid"></div>
+    <button class="btn ghost small" id="shopClose" style="margin-top:14px">Close</button>
+  </div>
+</div>
+
+<!-- MİSAFİR UYARI -->
+<div id="guestModal" class="overlay hidden">
+  <div class="card guest-warn">
+    <h2>⚠️ Limited Experience</h2>
+    <p>As a guest, you will have a limited game experience. Only <b>Level 1</b> and <b>Settings</b> are available — Wordbook, Badges, Quests, Shop, Daily Wheel, and Leaderboard require an account.<br><br>Are you sure?</p>
+    <div class="row">
+      <button class="btn" id="guestLoginBtn">Login / Sign Up</button>
+      <button class="btn ghost" id="guestConfirmBtn">Continue as Guest</button>
+      <button class="btn ghost small" id="guestCancelBtn">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- HESAP GEREKLİ -->
+<div id="needAcctModal" class="overlay hidden">
+  <div class="card guest-warn">
+    <h2>🔒 Account Required</h2>
+    <p id="needAcctMsg">Please log in or create a free account to use this feature.</p>
+    <div class="row">
+      <button class="btn" id="needAcctLogin">Login / Sign Up</button>
+      <button class="btn ghost" id="needAcctClose">Close</button>
+    </div>
+  </div>
+</div>
+
 <!-- ÇARK -->
 <div id="wheelModal" class="overlay hidden">
   <div class="card">
@@ -160,7 +210,7 @@
     <h2>How to Play</h2>
     <ul class="rules">
       <li>Place the words whose definitions are given on the right into the crossword puzzle.</li>
-      <li>You lose 1 star for each wrong letter. If you run out of stars, you will fail the level.</li>
+      <li>You lose 1 star for each wrong word. If you run out of stars, you will fail the level.</li>
       <li>Stars also decrease over time.</li>
       <li>If you get stuck, you can use the hints on the left.</li>
       <li>In two-word answers, a faded box marks the space between the words. It is filled in and skipped automatically.</li>

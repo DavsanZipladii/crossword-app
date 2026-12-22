@@ -66,17 +66,18 @@ $("uiToggle").onclick = () => {
 };
 window.addEventListener("resize", () => fitGrid());
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast.id); toast.id = setTimeout(() => t.classList.remove("show"), 3200); }
-function showLocked() {
+function showLocked(msg = "🔒 This level is locked") {
   sfx("bad");
-  const m = $("lockMsg"); m.classList.add("show");
-  clearTimeout(showLocked.id); showLocked.id = setTimeout(() => m.classList.remove("show"), 1500);
+  const m = $("lockMsg"); m.textContent = msg; m.classList.add("show");
+  clearTimeout(showLocked.id); showLocked.id = setTimeout(() => m.classList.remove("show"), 1800);
 }
 $("musicToggle").onclick = () => { settings.music = !settings.music; saveSettings(); settings.music ? musicPlay() : musicStop(); refreshToggles(); };
 $("sfxToggle").onclick = () => { settings.sfx = !settings.sfx; saveSettings(); refreshToggles(); sfx("coin"); };
 refreshToggles();
 
 /* ================= Profiles ================= */
-let profile = "guest", cred = null, save = {}, times = {}, coins = 0, spinAt = 0, current = 0, quests = null, tab = 1, lbLv = 0;
+let profile = "guest", cred = null, save = {}, times = {}, coins = 0, totalEarned = 0, playedCount = 0, spinAt = 0, current = 0, quests = null, badges = [], themes = ["default"], theme = "default", tab = 2, lbLv = 0;
+const isGuest = () => profile === "guest";
 const hash = s => { let h = 5381; for (const c of s) h = (h * 33) ^ c.charCodeAt(0); return (h >>> 0).toString(16); };
 // API_BASE boşsa hesaplar bu cihazda saklanır; doluysa (config.js) hesap + leaderboard sunucuda tutulur.
 async function localApi(path, b) {
@@ -98,24 +99,44 @@ async function apiRemote(path, body) {
   } catch (e) { return { ok: false, error: "Server not reachable. Check your internet connection." }; }
 }
 const api = (path, b) => API_BASE ? apiRemote(path, b) : localApi(path, b);
-function persist() {   // hesap: sunucuya (data/users.json), misafir: bu tarayıcıya
-  const data = { save, times, coins, spin: spinAt, quests };
-  if (profile === "guest") LS.setItem("wq:guest:data", JSON.stringify(data));
+function persist() {   // hesap: sunucuya (users.json), misafir: bu tarayıcıya
+  const data = { save, times, coins, totalEarned, playedCount, spin: spinAt, quests, badges, themes, theme };
+  if (isGuest()) LS.setItem("wq:guest:data", JSON.stringify(data));
   else api("data", { ...cred, data });
 }
 function showCoins() { document.querySelectorAll(".coinVal").forEach(e => e.textContent = coins); }
-function setCoins(n) { coins = n; showCoins(); persist(); }
+function setCoins(n) { coins = Math.max(0, n); showCoins(); persist(); }
+function addCoins(delta) {
+  coins = Math.max(0, coins + delta);
+  if (delta > 0) totalEarned += delta;
+  showCoins();
+  if (!isGuest()) checkBadges({});
+  persist();
+}
+function applyTheme(id) {
+  const active = (!isGuest() && themes.includes(id)) ? id : "default";
+  theme = active;
+  $("app").dataset.theme = active;
+}
 function loadProfile(p, data) {
   profile = p;
   if (p === "guest") data = JSON.parse(LS.getItem("wq:guest:data") || "null");
   data = data || {};
-  save = data.save || {}; times = data.times || {}; coins = data.coins || 0; spinAt = data.spin || 0; quests = data.quests || null;
-  ensureQuests();
+  save = data.save || {}; times = data.times || {}; coins = data.coins || 0;
+  totalEarned = Math.max(data.totalEarned || 0, coins);
+  playedCount = data.playedCount || Object.keys(save).length;
+  spinAt = data.spin || 0; quests = data.quests || null;
+  badges = Array.isArray(data.badges) ? data.badges : [];
+  themes = Array.isArray(data.themes) && data.themes.length ? [...new Set(["default", ...data.themes])] : ["default"];
+  theme = data.theme || "default";
+  applyTheme(theme);
+  if (!isGuest()) ensureQuests();
   showCoins(); current = 0; buildLevels();
+  setTab(tab);
 }
 
 /* ================= Welcome / Auth ================= */
-function enter() { $("welcome").style.visibility = "visible"; $("welcome").classList.add("up"); }
+function enter() { if ($("welcome").classList.contains("up")) return; $("welcome").style.visibility = "visible"; $("welcome").classList.add("up"); }
 $("welcome").addEventListener("transitionend", e => { if (e.propertyName === "transform" && $("welcome").classList.contains("up")) $("welcome").style.visibility = "hidden"; });
 function getSession() { try { const s = JSON.parse(LS.getItem("wq-session")); return s && s.name ? s : null; } catch (e) { return null; } }
 function refreshWelcome() {
@@ -129,8 +150,15 @@ $("continueBtn").onclick = async () => {
   if (!r.ok) { LS.removeItem("wq-session"); refreshWelcome(); return alert(r.error); }
   cred = s; loadProfile(s.name, r.data); enter();
 };
-$("guestBtn").onclick = () => { cred = null; loadProfile("guest"); enter(); };
-$("loginBtn").onclick = () => { $("authMsg").textContent = ""; $("authModal").classList.remove("hidden"); $("authUser").focus(); };
+$("guestBtn").onclick = () => $("guestModal").classList.remove("hidden");
+$("guestConfirmBtn").onclick = () => { $("guestModal").classList.add("hidden"); cred = null; loadProfile("guest"); setTab(2); enter(); };
+$("guestLoginBtn").onclick = () => { $("guestModal").classList.add("hidden"); openAuth(); };
+$("guestCancelBtn").onclick = () => $("guestModal").classList.add("hidden");
+function openAuth() { $("authMsg").textContent = ""; $("authModal").classList.remove("hidden"); $("authUser").focus(); }
+function showNeedAcct(msg) { sfx("bad"); $("needAcctMsg").textContent = msg; $("needAcctModal").classList.remove("hidden"); }
+$("needAcctLogin").onclick = () => { $("needAcctModal").classList.add("hidden"); openAuth(); };
+$("needAcctClose").onclick = () => $("needAcctModal").classList.add("hidden");
+$("loginBtn").onclick = openAuth;
 $("authClose").onclick = () => $("authModal").classList.add("hidden");
 function login(name, pw, data) {
   cred = { name, pw }; LS.setItem("wq-session", JSON.stringify(cred)); loadProfile(name, data);
@@ -171,8 +199,9 @@ $("settingsBtn").onclick = () => {
 };
 $("settingsClose").onclick = () => $("settingsModal").classList.add("hidden");
 $("resetBtn").onclick = () => {
-  if (!confirm("Reset all progress, quests and money?")) return;
-  save = {}; times = {}; quests = null; current = 0; setCoins(0); ensureQuests(); renderQuests(); buildLevels();
+  if (!confirm("Reset all progress, quests, badges, themes and money?")) return;
+  save = {}; times = {}; quests = null; badges = []; themes = ["default"]; theme = "default"; totalEarned = 0; playedCount = 0; current = 0;
+  applyTheme("default"); setCoins(0); if (!isGuest()) ensureQuests(); setTab(tab); buildLevels();
 };
 function logout() {
   LS.removeItem("wq-session"); cred = null; adminCred = null; loadProfile("guest");
@@ -198,13 +227,22 @@ async function loadAdmin() {
     const spinTxt = leftMs <= 0 ? "Ready" : `${Math.floor(leftMs / 3600000)}h ${Math.floor(leftMs % 3600000 / 60000)}m`;
     const card = document.createElement("div");
     card.className = "au" + (u.banned ? " banned" : "");
-    card.innerHTML = `<div class="au-top"><span><b class="an"></b>${u.banned ? '<span class="au-tag">BANNED</span>' : ''}</span><span class="au-meta">Lv: ${u.levels} • 💵 ${u.coins} • 🎡 ${spinTxt}</span></div>
+    const svSet = new Set(u.save_keys || []), bgSet = new Set(u.badge_list || []), thSet = new Set(u.theme_list || []);
+    const lvOpts = LEVELS.map((_, i) => `<option value="${i}">${svSet.has(String(i)) ? "✓ " : ""}Lv ${i + 1}</option>`).join("");
+    const bgOpts = BADGES.map(b => `<option value="${b.id}">${bgSet.has(b.id) ? "✓ " : ""}${b.name}</option>`).join("");
+    const thOpts = THEMES.filter(t => t.price > 0).map(t => `<option value="${t.id}">${thSet.has(t.id) ? "✓ " : ""}${t.name}</option>`).join("");
+    card.innerHTML = `<div class="au-top"><span><b class="an"></b>${u.banned ? '<span class="au-tag">BANNED</span>' : ''}</span><span class="au-meta">Lv: ${u.levels} • 🏅 ${u.badges || 0}/8 • 🏪 ${u.themes || 0}/7 • 💵 ${u.coins} • 🎡 ${spinTxt}</span></div>
       <div class="au-row">
         <input type="number" min="0" value="${u.coins}" class="ic" title="Coins">
         <button class="btn small sc">Set 💵</button>
         <input type="number" min="0" max="24" step="0.5" value="${leftHrs}" class="is" title="Hours left">
         <button class="btn small ss">Set 🎡(h)</button>
-        ${u.name !== "admin" ? `<button class="btn small sb">${u.banned ? "Unban" : "Ban"}</button><button class="btn small red sd">Delete</button>` : ""}
+      </div>
+      <div class="au-row">
+        <select class="plv">${lvOpts}</select><button class="btn small slv">± Lv</button>
+        <select class="pbg">${bgOpts}</select><button class="btn small sbg">± 🏅</button>
+        <select class="pth">${thOpts}</select><button class="btn small sth">± 🏪</button>
+        ${u.name !== "admin" ? `<button class="btn small spw">🔑 PW</button><button class="btn small sb">${u.banned ? "Unban" : "Ban"}</button><button class="btn small red sd">Delete</button>` : ""}
       </div>`;
     card.querySelector(".an").textContent = u.name;
     card.querySelector(".sc").onclick = async () => {
@@ -219,7 +257,32 @@ async function loadAdmin() {
       if (u.name === profile) spinAt = hrs <= 0 ? 0 : Date.now() - (24 - hrs) * 3600000;
       loadAdmin();
     };
+    card.querySelector(".slv").onclick = async () => {
+      const lv = parseInt(card.querySelector(".plv").value, 10);
+      await api("admin", { ...adminCred, op: "toggle_level", target: u.name, level: lv });
+      if (u.name === profile) { if (save[lv]) delete save[lv]; else save[lv] = 3; buildLevels(); }
+      loadAdmin();
+    };
+    card.querySelector(".sbg").onclick = async () => {
+      const bid = card.querySelector(".pbg").value;
+      await api("admin", { ...adminCred, op: "toggle_badge", target: u.name, badge: bid });
+      if (u.name === profile) { if (badges.includes(bid)) badges = badges.filter(x => x !== bid); else badges.push(bid); if (tab === 4) renderBadges(); }
+      loadAdmin();
+    };
+    card.querySelector(".sth").onclick = async () => {
+      const tid = card.querySelector(".pth").value;
+      await api("admin", { ...adminCred, op: "toggle_theme", target: u.name, theme: tid });
+      if (u.name === profile) { if (themes.includes(tid)) themes = themes.filter(x => x !== tid); else themes.push(tid); }
+      loadAdmin();
+    };
     if (u.name !== "admin") {
+      card.querySelector(".spw").onclick = async () => {
+        const np = prompt(`New password for "${u.name}" (min 4 chars):`);
+        if (!np) return;
+        if (np.length < 4) return alert("Password must be at least 4 characters.");
+        await api("admin", { ...adminCred, op: "reset_pw", target: u.name, new_pw: hash(u.name + ":" + np) });
+        toast(`Password updated for ${u.name}`);
+      };
       card.querySelector(".sb").onclick = async () => {
         await api("admin", { ...adminCred, op: "ban", target: u.name });
         loadAdmin();
@@ -251,10 +314,10 @@ $("adminRefresh").onclick = loadAdmin;
 $("adminClose").onclick = () => $("adminModal").classList.add("hidden");
 
 /* ================= Daily Wheel ================= */
-const PRIZES  = [2000, 1000, 500, 400, 200, 100, 50, 0]; // 0 = PASS
-const WEIGHTS = [1, 3, 6, 10, 15, 15, 20, 30];            // % ihtimal
-const COUNTS  = [1, 1, 2, 2, 3, 3, 4, 6];                 // dilim sayısı
-const COLORS  = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#8b5cf6", "#ec4899", "#14b8a6", "#6b7280"];
+const PRIZES  = [2000, 1000, 500, 400, 200, 100, 50, "THEME", 0]; // 0 = PASS
+const WEIGHTS = [1, 3, 6, 10, 15, 15, 20, 5, 25];                 // % ihtimal (toplam 100)
+const COUNTS  = [1, 1, 2, 2, 3, 3, 4, 1, 5];                      // 22 dilim
+const COLORS  = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#8b5cf6", "#ec4899", "#14b8a6", "#facc15", "#6b7280"];
 const SLICES = (() => {
   const arr = [];
   COUNTS.forEach((c, p) => { for (let k = 0; k < c; k++) arr.push({ p, pos: (k + .5) / c + p * .004 }); });
@@ -268,7 +331,10 @@ function drawWheel() {
     const a0 = -Math.PI / 2 + i * st;
     ctx.beginPath(); ctx.moveTo(R, R); ctx.arc(R, R, R, a0, a0 + st); ctx.fillStyle = COLORS[p]; ctx.fill();
     ctx.save(); ctx.translate(R, R); ctx.rotate(a0 + st / 2); ctx.textAlign = "right";
-    ctx.fillStyle = "#fff"; ctx.font = "bold 14px sans-serif"; ctx.fillText(PRIZES[p] || "PASS", R - 20, 5); ctx.restore();
+    const isTh = PRIZES[p] === "THEME";
+    ctx.fillStyle = isTh ? "#1e1b4b" : "#fff";
+    ctx.font = isTh ? "bold 12px sans-serif" : "bold 14px sans-serif";
+    ctx.fillText(isTh ? "🎨 THEME" : (PRIZES[p] || "PASS"), R - 20, 5); ctx.restore();
   });
   // tutunma çubukları (peg)
   for (let i = 0; i < SLICES.length; i++) {
@@ -301,10 +367,13 @@ function setWheel(a) {
   const d = u < .4 ? (u / .4) * 32 : 0;                    // itilir, sonra aniden kurtulur
   $("pointer").style.transform = `translateX(-50%) rotate(${-d}deg)`;
 }
-$("wheelBtn").onclick = () => { $("wheelModal").classList.remove("hidden"); wheelStatus(); wheelTick = setInterval(wheelStatus, 1000); };
+$("wheelBtn").onclick = () => {
+  if (isGuest()) return showNeedAcct("Please log in or sign up to spin the Daily Wheel!");
+  $("wheelModal").classList.remove("hidden"); wheelStatus(); wheelTick = setInterval(wheelStatus, 1000);
+};
 $("wheelClose").onclick = () => { if (spinning) return; $("wheelModal").classList.add("hidden"); clearInterval(wheelTick); };
 $("spinBtn").onclick = () => {
-  if (spinning || nextSpinIn() > 0) return;
+  if (spinning || nextSpinIn() > 0 || isGuest()) return;
   spinning = true; $("spinBtn").disabled = true; $("spinBtn").style.opacity = .5;
   spinAt = Date.now(); persist();
   const prize = pickPrize();
@@ -319,13 +388,24 @@ $("spinBtn").onclick = () => {
     if (t < 1) return requestAnimationFrame(frame);
     spinning = false;
     $("pointer").style.transform = "translateX(-50%) rotate(0deg)";
-    if (PRIZES[prize]) { setCoins(coins + PRIZES[prize]); sfx("coin"); $("wheelMsg").textContent = `You won ${PRIZES[prize]} 💵!`; }
+    const won = PRIZES[prize];
+    if (won === "THEME") {
+      const pool = THEMES.filter(th => th.price > 0 && !themes.includes(th.id));
+      if (pool.length) {
+        const th = pool[Math.floor(Math.random() * pool.length)];
+        themes.push(th.id); checkBadges({}); persist(); sfx("tada");
+        $("wheelMsg").textContent = `🎨 You won the "${th.name}" background!`;
+      } else {
+        addCoins(2000); sfx("coin");
+        $("wheelMsg").textContent = "🎨 All backgrounds owned! You won 2000 💵 instead!";
+      }
+    } else if (won) { addCoins(won); sfx("coin"); $("wheelMsg").textContent = `You won ${won} 💵!`; }
     else { sfx("bad"); $("wheelMsg").textContent = "Pass! Better luck tomorrow."; }
   })(t0);
 };
 
 /* ================= Level carousel ================= */
-const isUnlocked = i => i === 0 || save[i - 1] > 0;
+const isUnlocked = i => i === 0 || (!isGuest() && save[i - 1] > 0);
 const starsHTML = (n, total = 3) => Array.from({ length: total }, (_, i) => `<span class="${i < n ? "on" : ""}">★</span>`).join("");
 function buildLevels() {
   const track = $("track"); track.innerHTML = "";
@@ -334,8 +414,11 @@ function buildLevels() {
     d.className = "lvl";
     d.innerHTML = `<div class="name">Level</div><div class="num">${i + 1}</div>
       <div class="stars">${starsHTML(save[i] || 0)}</div>
-      <div class="best">${isUnlocked(i) ? "8 words" : "🔒 Locked"}</div>`;
-    d.onclick = () => { if (current === i && !isUnlocked(i)) showLocked(); else { current = i; renderCarousel(); } };
+      <div class="best">${isUnlocked(i) ? "8 words" : (isGuest() && i > 0 ? "🔒 Account Required" : "🔒 Locked")}</div>`;
+    d.onclick = () => {
+      if (current === i && !isUnlocked(i)) showLocked(isGuest() && i > 0 ? "🔒 Create an account to unlock Level 2+" : "🔒 This level is locked");
+      else { current = i; renderCarousel(); }
+    };
     track.appendChild(d);
   });
   renderCarousel();
@@ -349,12 +432,15 @@ function renderCarousel() {
 $("prev").onclick = () => { current = Math.max(0, current - 1); renderCarousel(); };
 $("next").onclick = () => { current = Math.min(LEVELS.length - 1, current + 1); renderCarousel(); };
 document.addEventListener("keydown", e => {
-  if (tab !== 1 || !$("game").classList.contains("hidden") || !$("welcome").classList.contains("up")) return;
+  if (tab !== 2 || !$("game").classList.contains("hidden") || !$("welcome").classList.contains("up")) return;
   if (document.querySelector(".overlay:not(.hidden)")) return;
   if (e.key === "ArrowLeft") $("prev").click();
   if (e.key === "ArrowRight") $("next").click();
 });
-$("playBtn").onclick = () => { if (isUnlocked(current)) startLevel(current, true); else showLocked(); };
+$("playBtn").onclick = () => {
+  if (isUnlocked(current)) startLevel(current, true);
+  else showLocked(isGuest() && current > 0 ? "🔒 Create an account to unlock Level 2+" : "🔒 This level is locked");
+};
 
 /* ================= Crossword generator ================= */
 function generate(words) {
@@ -443,7 +529,8 @@ function startLevel(idx, animate = false) {
   [...layout.placed].sort((a, b) => a.r - b.r || a.c - b.c).forEach(w => {
     const k = w.r + "," + w.c; if (!starts[k]) starts[k] = ++n; w.num = starts[k];
   });
-  G = { idx, lv, layout, letters, starts, sel: null, dir: "across", secs: 0, over: false, t0: Date.now(), hammer: false, stars: 3, remain: 1, mistakes: 0, hints: 0 };
+  G = { idx, lv, layout, letters, starts, sel: null, dir: "across", secs: 0, over: false, t0: Date.now(), hammer: false, stars: 3, remain: 1, mistakes: 0, hints: 0, checking: false };
+  if (!isGuest()) { playedCount++; checkBadges({ played: true }); persist(); }
   $("failed").classList.add("hidden");
   $("gameTitle").textContent = "Level " + (idx + 1);
   $("result").classList.add("hidden");
@@ -547,10 +634,18 @@ function move(step) {
   if (cells[i]) { G.sel = cells[i]; paint(); }
 }
 function typeLetter(ch) {
+  if (G.checking) return;
   sfx("key");
-  const L = G.letters[G.sel];
-  if (!L.locked) { if (ch !== L.ch) return mistake(L, ch); L.val = ch; }      // kilitli harf değişmez ama tuşa basınca sonraki kutuya geçilir
-  move(1); paint(); checkWin();
+  const k = G.sel, L = G.letters[k];
+  if (!L.locked) L.val = ch;      // kilitli harf değişmez ama tuşa basınca sonraki kutuya geçilir
+  const active = curWord();
+  move(1); paint();
+  const toCheck = [active, ...L.words.filter(w => w !== active)];
+  for (const w of toCheck) {
+    const cells = wordCells(w).map(ck => G.letters[ck]).filter(c => !c.isSpace);
+    if (cells.every(c => c.val) && cells.some(c => c.val !== c.ch)) return wordMistake(w);
+  }
+  checkWin();
 }
 function updateStars(sec) {
   const remain = 1 - sec / (G.lv.starTime * 3) - G.mistakes / 3;   // zaman + hatalar
@@ -558,19 +653,29 @@ function updateStars(sec) {
   $("gstars").style.setProperty("--p", Math.max(0, remain) * 100 + "%");
   G.stars = Math.max(0, Math.ceil(remain * 3 - 1e-9));
 }
-function mistake(L, ch) {
+function wordMistake(w) {
+  G.checking = true;
   G.mistakes++; sfx("bad");
-  L.el.lastChild.textContent = ch; L.el.classList.add("bad");
+  const keys = wordCells(w), cells = keys.map(ck => G.letters[ck]).filter(c => !c.isSpace);
+  cells.forEach(c => c.el.classList.add("bad"));
   const g = $("game"); g.classList.remove("shake"); void g.offsetWidth; g.classList.add("shake");
-  setTimeout(() => { L.el.classList.remove("bad"); L.el.lastChild.textContent = L.val; g.classList.remove("shake"); }, 500);
   updateStars((Date.now() - G.t0) / 1000);
-  if (G.remain <= 0) fail();
+  setTimeout(() => {
+    cells.forEach(c => { c.el.classList.remove("bad"); if (!c.locked) c.val = ""; });
+    g.classList.remove("shake");
+    G.checking = false;
+    if (!G || G.over) return;
+    if (G.remain <= 0) { fail(); return; }
+    const firstOpen = keys.find(ck => !G.letters[ck].isSpace && !G.letters[ck].locked);
+    if (firstOpen) selectCell(firstOpen, w.dir); else paint();
+  }, 600);
 }
 function fail() {
   G.over = true; clearInterval(timerId);
   setTimeout(() => $("failed").classList.remove("hidden"), 450);
 }
 function doBackspace() {
+  if (G.checking) return;
   sfx("key");
   const L = G.letters[G.sel];
   if (L.val && !L.locked) L.val = "";
@@ -665,14 +770,21 @@ function finish() {
   const st = Math.max(1, G.stars);
   save[G.idx] = Math.max(save[G.idx] || 0, st);
   if (st === 3 && (times[G.idx] == null || G.secs < times[G.idx])) times[G.idx] = G.secs;
-  persist();
   const levelReward = st === 3 ? 200 : st === 2 ? 150 : 100;
-  const qr = questEvent({ secs: G.secs, mistakes: G.mistakes, hints: G.hints, stars: st });
-  setCoins(coins + levelReward + qr);
+  let totalR = levelReward;
+  if (!isGuest()) {
+    const qr = questEvent({ secs: G.secs, mistakes: G.mistakes, hints: G.hints, stars: st });
+    totalR += qr;
+    addCoins(totalR);
+    checkBadges({ finished: true, secs: G.secs, mistakes: G.mistakes, stars: st });
+    persist();
+  } else {
+    persist();
+  }
   $("resultStars").innerHTML = [1, 2, 3].map(i => `<span class="${i <= st ? "on" : ""}" style="animation-delay:${i * .25}s">★</span>`).join("");
   $("resultTime").textContent = `Time: ${fmt(G.secs)}`;
-  $("resultReward").textContent = `+${levelReward + qr} 💵`;
-  $("nextLevelBtn").style.display = G.idx < LEVELS.length - 1 ? "" : "none";
+  $("resultReward").textContent = isGuest() ? "Sign up to save rewards & unlock Level 2+!" : `+${totalR} 💵`;
+  $("nextLevelBtn").style.display = (!isGuest() && G.idx < LEVELS.length - 1) ? "" : "none";
   $("result").classList.remove("hidden");
   musicHold = true; musicStop();   // ana ekrana dönünce tekrar başlar
   sfx("tada"); confetti();
@@ -731,9 +843,15 @@ function questEvent(i) {
   });
   return reward;
 }
+function guestLockHTML(box, msg) {
+  box.innerHTML = `<div class="guest-lock"><div class="gi">🔒</div><h3>Account Required</h3><p>${msg}</p><button class="btn small glbtn">Login / Sign Up</button></div>`;
+  box.querySelector(".glbtn").onclick = openAuth;
+}
 function renderQuests() {
+  const box = $("questList");
+  if (isGuest()) { $("questReset").textContent = ""; return guestLockHTML(box, "Log in or create a free account to access Daily Quests."); }
   ensureQuests();
-  const box = $("questList"); box.innerHTML = "";
+  box.innerHTML = "";
   quests.list.forEach(q => {
     const d = QUEST_DEFS[q.id], div = document.createElement("div");
     div.className = "quest" + (q.done ? " done" : "");
@@ -744,26 +862,131 @@ function renderQuests() {
   tickQuestTimer();
 }
 function tickQuestTimer() {
+  if (isGuest() || !quests) return;
   if (quests.date !== todayKey()) return renderQuests();   // gece yarısı geçtiyse yeni görevler
   const left = Math.max(0, new Date(new Date().setHours(24, 0, 0, 0)) - Date.now()), p = n => String(n).padStart(2, "0");
   $("questReset").textContent = `New quests in ${p(Math.floor(left / 3600000))}:${p(Math.floor(left % 3600000 / 60000))}:${p(Math.floor(left % 60000 / 1000))}`;
 }
-setInterval(() => { if (tab === 0 && quests) tickQuestTimer(); }, 1000);
+setInterval(() => { if (tab === 1 && !isGuest() && quests) tickQuestTimer(); }, 1000);
+
+/* ================= Wordbook ================= */
+function renderWords() {
+  const box = $("wordList");
+  if (isGuest()) return guestLockHTML(box, "Log in or create a free account to unlock your Wordbook.");
+  box.innerHTML = "";
+  let any = false;
+  LEVELS.forEach((lv, i) => {
+    if (!(save[i] > 0)) return;
+    any = true;
+    const g = document.createElement("div"); g.className = "wb-group";
+    g.innerHTML = `<h4>Level ${i + 1}</h4>` + lv.words.map(w => `<div class="wb-item"><b>${w.word.toUpperCase()}</b><span>${w.clue}</span></div>`).join("");
+    box.appendChild(g);
+  });
+  if (!any) box.innerHTML = `<p class="note">Complete levels to collect words in your Wordbook!</p>`;
+}
+
+/* ================= Themes & Shop ================= */
+const THEMES = [
+  { id: "default",   name: "Classic",       price: 0,    bg: "linear-gradient(135deg,#1e1b4b,#4338ca)" },
+  { id: "sunset",    name: "Sunset",        price: 2000, bg: "linear-gradient(135deg,#ff512f,#dd2476,#3a1c71)" },
+  { id: "midnight",  name: "Midnight Neon", price: 2000, bg: "radial-gradient(circle at 20% 25%,#ff00cc,transparent 55%),radial-gradient(circle at 80% 30%,#00f0ff,transparent 55%),#08071a" },
+  { id: "rainbow",   name: "Rainbow",       price: 2000, bg: "linear-gradient(135deg,#ff4e50,#f9d423,#24c6dc,#8e2de2)" },
+  { id: "undersea",  name: "Under Sea",     price: 2000, bg: "linear-gradient(160deg,#0096c7,#023e8a,#03045e)" },
+  { id: "forest",    name: "Forest",        price: 2000, bg: "linear-gradient(150deg,#052e16,#15803d,#0f4c3a)" },
+  { id: "space",     name: "Space",         price: 2000, bg: "radial-gradient(circle at 75% 30%,#a855f7,transparent 50%),radial-gradient(circle at 25% 75%,#38bdf8,transparent 50%),#050516" },
+  { id: "butterfly", name: "Butterfly",     price: 2000, bg: "linear-gradient(145deg,#4a148c,#ab47bc,#e91e63)" },
+];
+function renderShop() {
+  const box = $("shopList"); box.innerHTML = "";
+  THEMES.forEach(t => {
+    const owned = themes.includes(t.id), eq = theme === t.id;
+    const card = document.createElement("div");
+    card.className = "theme-card" + (eq ? " eq" : "");
+    card.innerHTML = `<div class="swatch" style="background:${t.bg}"></div><b>${t.name}</b>
+      <button class="btn small ${eq ? "eqbtn" : ""}">${eq ? "✓ Equipped" : owned ? "Equip" : `Buy • ${t.price} 💵`}</button>`;
+    card.querySelector("button").onclick = () => {
+      if (eq) return;
+      if (!owned) {
+        if (coins < t.price) return noMoney(card.querySelector("button"));
+        coins -= t.price; themes.push(t.id); showCoins(); sfx("coin");
+        checkBadges({});
+      }
+      applyTheme(t.id); persist(); renderShop();
+    };
+    box.appendChild(card);
+  });
+}
+$("shopBtn").onclick = () => {
+  if (isGuest()) return showNeedAcct("Please log in or sign up to access the Background Shop!");
+  renderShop(); $("shopModal").classList.remove("hidden");
+};
+$("shopClose").onclick = () => $("shopModal").classList.add("hidden");
+
+/* ================= Badges (no coin rewards) ================= */
+const BADGES = [
+  { id: "firstSteps", name: "First Steps",  icon: "👣", desc: "Play your first game" },
+  { id: "careful",    name: "Careful",      icon: "🎯", desc: "Finish a level with no mistakes" },
+  { id: "speedster",  name: "Speedster",    icon: "⚡", desc: "Finish a level in 15s or less" },
+  { id: "starHunter", name: "Star Hunter",  icon: "🌟", desc: "Earn 3 stars in 3 levels" },
+  { id: "saver",      name: "Saver",        icon: "💰", desc: "Hold 5,000 💵 at once" },
+  { id: "rich",       name: "Rich",         icon: "👑", desc: "Earn 10,000 💵 in total" },
+  { id: "loyal",      name: "Loyal",        icon: "🛡️", desc: "Complete every level" },
+  { id: "collector",  name: "Collector",    icon: "🎨", desc: "Own every shop background" },
+];
+function checkBadges(ctx = {}) {
+  if (isGuest()) return;
+  const shopIds = THEMES.filter(t => t.price > 0).map(t => t.id);
+  const rules = {
+    firstSteps: () => playedCount >= 1 || Object.keys(save).length >= 1,
+    careful:    () => ctx.finished && ctx.mistakes === 0,
+    speedster:  () => ctx.finished && ctx.secs <= 15,
+    starHunter: () => Object.values(save).filter(v => v >= 3).length >= 3,
+    saver:      () => coins >= 5000,
+    rich:       () => totalEarned >= 10000,
+    loyal:      () => LEVELS.every((_, i) => save[i] > 0),
+    collector:  () => shopIds.every(id => themes.includes(id)),
+  };
+  let changed = false;
+  BADGES.forEach(b => {
+    if (!badges.includes(b.id) && rules[b.id]()) {
+      badges.push(b.id); changed = true;
+      setTimeout(() => toast(`🏅 Badge unlocked: ${b.name}!`), 900);
+    }
+  });
+  if (changed && tab === 4) renderBadges();
+}
+function renderBadges() {
+  const box = $("badgeList");
+  if (isGuest()) return guestLockHTML(box, "Log in or create a free account to collect Badges.");
+  box.innerHTML = "";
+  BADGES.forEach(b => {
+    const on = badges.includes(b.id);
+    const d = document.createElement("div");
+    d.className = "badge-card " + (on ? "on" : "off");
+    d.innerHTML = `<div class="medal">${b.icon}${on ? "" : '<span class="mlock">🔒</span>'}</div><b>${b.name}</b><small>${b.desc}</small>`;
+    box.appendChild(d);
+  });
+}
 
 /* ================= Leaderboard ================= */
 function initBoardPicker() {
   const sel = $("lbLevel"); sel.innerHTML = "";
   LEVELS.forEach((_, i) => { const o = document.createElement("option"); o.value = i; o.textContent = "Level " + (i + 1); sel.appendChild(o); });
-  sel.onchange = () => { lbLv = +sel.value; if (API_BASE) loadBoard(); };
-  $("lbPrev").onclick = () => { lbLv = (lbLv - 1 + LEVELS.length) % LEVELS.length; sel.value = lbLv; if (API_BASE) loadBoard(); };
-  $("lbNext").onclick = () => { lbLv = (lbLv + 1) % LEVELS.length; sel.value = lbLv; if (API_BASE) loadBoard(); };
+  sel.onchange = () => { lbLv = +sel.value; if (API_BASE && !isGuest()) loadBoard(); };
+  $("lbPrev").onclick = () => { lbLv = (lbLv - 1 + LEVELS.length) % LEVELS.length; sel.value = lbLv; if (API_BASE && !isGuest()) loadBoard(); };
+  $("lbNext").onclick = () => { lbLv = (lbLv + 1) % LEVELS.length; sel.value = lbLv; if (API_BASE && !isGuest()) loadBoard(); };
 }
 async function loadBoard() {
-  const box = $("boardList"); box.textContent = "Loading...";
+  const box = $("boardList");
+  const guest = isGuest();
+  $("lbPick").classList.toggle("hidden", guest);
+  $("lbNote").classList.toggle("hidden", guest);
+  if (guest) return guestLockHTML(box, "You must log in to view the Leaderboard.");
+  if (!API_BASE) { box.innerHTML = `<p class="soon">🚧 Coming soon</p>`; return; }
+  box.textContent = "Loading...";
   const r = await api("leaderboard", { level: lbLv });
   if (!r.ok) { box.textContent = r.error; return; }
   box.innerHTML = "";
-  if (profile === "guest") { const n = document.createElement("p"); n.className = "note"; n.textContent = "Log in to appear on the leaderboard."; box.appendChild(n); }
   if (!r.list.length) { const n = document.createElement("p"); n.className = "note"; n.textContent = `No 3-star times for Level ${lbLv + 1} yet.`; box.appendChild(n); }
   r.list.forEach((x, i) => {
     const d = document.createElement("div");
@@ -775,18 +998,20 @@ async function loadBoard() {
   });
 }
 
-/* ================= Tabs (Quests | Levels | Leaderboard) ================= */
+/* ================= Tabs (Words | Quests | Levels | Leaderboard | Badges) ================= */
 function setTab(i) {
   tab = i;
-  $("pages").style.transform = `translateX(${-i * 33.3333}%)`;
+  $("pages").style.transform = `translateX(${-i * 20}%)`;
   $("pill").style.transform = `translateX(${i * 100}%)`;
   document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", +t.dataset.i === i));
-  if (i === 0) renderQuests();
-  if (i === 2 && API_BASE) loadBoard();
+  if (i === 0) renderWords();
+  if (i === 1) renderQuests();
+  if (i === 3) loadBoard();
+  if (i === 4) renderBadges();
 }
 document.querySelectorAll(".tab").forEach(t => t.onclick = () => setTab(+t.dataset.i));
 
 /* ================= Init ================= */
-buildKb(); initBoardPicker(); setTab(1);
+buildKb(); initBoardPicker(); setTab(2);
 loadProfile("guest");
 refreshWelcome();
